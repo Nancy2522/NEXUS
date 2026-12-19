@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#111116">
+    <title>NEXUS | Workflow Intelligence</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-logo">N</div>
+            <div>
+                <h2>NEXUS</h2>
+                <small>INTELLIGENCE SYSTEM</small>
+            </div>
+        </div>
+
+        <div class="nav-heading">WORKSPACE</div>
+
+        <nav class="navigation">
+            <a href="#" class="nav-link active" data-page="Overview">
+                <span>▦</span> Overview
+            </a>
+            <a href="#" class="nav-link" data-page="Workflows">
+                <span>◇</span> Workflows
+            </a>
+            <a href="#" class="nav-link" data-page="Executions">
+                <span>◷</span> Executions
+            </a>
+            <a href="#" class="nav-link" data-page="AI Studio">
+                <span>✧</span> AI Studio
+            </a>
+            <a href="#" class="nav-link" data-page="Templates">
+                <span>▤</span> Templates
+            </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="nav-heading">PREFERENCES</div>
+            <a href="#" class="nav-link" data-page="Settings">
+                <span>⚙</span> Settings
+            </a>
+
+            <div class="profile">
+                <div class="avatar">N</div>
+                <div>
+                    <strong>NEXUS Workspace</strong>
+                    <small>Personal Account</small>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main">
+
+        <header class="topbar">
+            <div>
+                <div class="breadcrumb">WORKSPACE / OVERVIEW</div>
+                <h2 id="pageTitle">Dashboard</h2>
+            </div>
+
+            <div class="top-actions">
+                <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+                    <span id="themeIcon">☀</span>
+                    <span id="themeText">Light mode</span>
+                </button>
+
+                <button class="create-btn" id="createBtn">
+                    ＋ Create Workflow
+                </button>
+            </div>
+        </header>
+
+        <section class="welcome-card">
+            <div class="welcome-content">
+                <span class="eyebrow">YOUR INTELLIGENT WORKSPACE</span>
+                <h1>Build smarter.<br><span>Automate everything.</span></h1>
+                <p>Design, manage and monitor your AI-powered workflows from one place.</p>
+                <button class="primary-btn" id="exploreBtn">
+                    Explore Workflows →
+                </button>
+            </div>
+
+            <div class="welcome-art">
+                <div class="orbit orbit-one"></div>
+                <div class="orbit orbit-two"></div>
+                <div class="nexus-symbol">N</div>
+                <div class="floating-node node-one">✧ AI</div>
+                <div class="floating-node node-two">◇ FLOW</div>
+            </div>
+        </section>
+
+        <section class="section-heading">
+            <div>
+                <span class="eyebrow">PERFORMANCE OVERVIEW</span>
+                <h2>Workspace Analytics</h2>
+            </div>
+            <span class="period-label">ALL TIME</span>
+        </section>
+
+        <section class="stats-grid">
+
+            <div class="stat-card purple-card">
+                <div class="stat-top">
+                    <span>Total Workflows</span>
+                    <span class="stat-icon">◇</span>
+                </div>
+                <h2 id="totalWorkflows">12</h2>
+                <small>Saved workflows</small>
+                <div class="mini-line purple-line"></div>
+            </div>
+
+            <div class="stat-card blue-card">
+                <div class="stat-top">
+                    <span>Total Executions</span>
+                    <span class="stat-icon">↗</span>
+                </div>
+                <h2>248</h2>
+                <small>Recorded executions</small>
+                <div class="mini-line blue-line"></div>
+            </div>
+
+            <div class="stat-card teal-card">
+                <div class="stat-top">
+                    <span>Successful Runs</span>
+                    <span class="stat-icon">✓</span>
+                </div>
+                <h2>231</h2>
+                <small>93.1% success rate</small>
+                <div class="mini-line teal-line"></div>
+            </div>
+
+            <div class="stat-card pink-card">
+                <div class="stat-top">
+                    <span>Failed Runs</span>
+                    <span class="stat-icon">!</span>
+                </div>
+                <h2>17</h2>
+                <small>Require attention</small>
+                <div class="mini-line pink-line"></div>
+            </div>
+
+        </section>
+
+        <section class="dashboard-grid">
+
+            <div class="panel workflow-panel">
+
+                <div class="panel-heading">
+                    <div>
+                        <span class="eyebrow">AUTOMATION LIBRARY</span>
+                        <h2>Recent Workflows</h2>
+                    </div>
+
+                    <button class="view-btn" id="viewAllBtn">
+                        View all →
+                    </button>
+                </div>
+
+                <div id="workflowList">
+
+                    <div class="workflow-item">
+                        <div class="workflow-icon purple-bg">✧</div>
+                        <div class="workflow-details">
+                            <strong>AI Content Assistant</strong>
+                            <small>AI Summarizer · Sample workflow</small>
+                        </div>
+                        <span class="status active-status">Active</span>
+                    </div>
+
+                    <div class="workflow-item">
+                        <div class="workflow-icon blue-bg">◇</div>
+                        <div class="workflow-details">
+                            <strong>Customer Query Manager</strong>
+                            <small>AI Classifier · Sample workflow</small>
+                        </div>
+                        <span class="status active-status">Active</span>
+                    </div>
+
+                    <div class="workflow-item">
+                        <div class="workflow-icon orange-bg">↗</div>
+                        <div class="workflow-details">
+                            <strong>Data Processing Flow</strong>
+                            <small>Data Automation · Sample workflow</small>
+                        </div>
+                        <span class="status paused-status">Paused</span>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="panel activity-panel">
+
+                <div class="panel-heading">
+                    <div>
+                        <span class="eyebrow">MONITORING</span>
+                        <h2>System Activity</h2>
+                    </div>
+                    <span class="live-label">● LIVE</span>
+                </div>
+
+                <div class="activity-item">
+                    <span class="activity-dot green-dot"></span>
+                    <div>
+                        <strong>Workflow completed</strong>
+                        <small>AI Content Assistant</small>
+                    </div>
+                </div>
+
+                <div class="activity-item">
+                    <span class="activity-dot pink-dot"></span>
+                    <div>
+                        <strong>Execution failed</strong>
+                        <small>Data Processing Flow</small>
+                    </div>
+                </div>
+
+                <div class="activity-item">
+                    <span class="activity-dot blue-dot"></span>
+                    <div>
+                        <strong>New workflow created</strong>
+                        <small>Customer Query Manager</small>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+        <footer>
+            NEXUS © 2026 · AI POWERED WORKFLOW INTELLIGENCE
+            <span>BUILT FOR SMARTER AUTOMATION</span>
+        </footer>
+
+    </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

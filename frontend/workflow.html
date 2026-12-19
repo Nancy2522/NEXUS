@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#111116">
+    <title>NEXUS | Workflow Studio</title>
+    <link rel="stylesheet" href="workflow.css">
+</head>
+<body>
+
+<div class="studio">
+
+    <header class="topbar">
+        <a href="index.html" class="brand">✦ NEXUS</a>
+
+        <div class="top-actions">
+            <span class="studio-label">WORKFLOW STUDIO</span>
+
+            <input
+                type="text"
+                id="workflowName"
+                class="workflow-name-input"
+                placeholder="Workflow name"
+                maxlength="60"
+                value="My First Workflow"
+            >
+
+            <button id="undoBtn" title="Undo (Ctrl+Z)">↶</button>
+            <button id="redoBtn" title="Redo (Ctrl+Y)">↷</button>
+            <button id="manageWorkflowsBtn">My Workflows</button>
+            <button id="themeToggle">☀ Theme</button>
+            <button id="saveBtn">Save</button>
+            <button id="exportBtn">Export</button>
+            <button id="importBtn">Import</button>
+            <button id="runBtn" class="run-btn">▶ Run</button>
+            <input type="file" id="importFile" accept=".json,application/json" hidden>
+        </div>
+    </header>
+
+    <main class="workspace">
+
+        <aside class="sidebar">
+            <h2>Node Library</h2>
+            <p>Drag nodes to your canvas</p>
+
+            <div class="node-option" draggable="true" data-type="trigger">
+                <span>⚡</span>
+                <div><b>Trigger</b><small>Start workflow</small></div>
+            </div>
+
+            <div class="node-option" draggable="true" data-type="ai">
+                <span>✧</span>
+                <div><b>AI Assistant</b><small>Process with AI</small></div>
+            </div>
+
+            <div class="node-option" draggable="true" data-type="condition">
+                <span>◇</span>
+                <div><b>Condition</b><small>Check a condition</small></div>
+            </div>
+
+            <div class="node-option" draggable="true" data-type="action">
+                <span>↗</span>
+                <div><b>Action</b><small>Perform an action</small></div>
+            </div>
+
+            <div class="node-option" draggable="true" data-type="approval">
+                <span>✓</span>
+                <div><b>Approval</b><small>Human review</small></div>
+            </div>
+
+            <div class="library-tip">
+                <b>Quick tip</b>
+                <p>Drag nodes to the canvas. Connect nodes using their ports.</p>
+            </div>
+        </aside>
+
+        <section class="editor">
+
+            <div class="editor-heading">
+                <div>
+                    <h1>Visual Workflow Builder</h1>
+                    <p>Design and manage your automation flow.</p>
+                </div>
+
+                <span class="status" id="status">● Draft</span>
+            </div>
+
+            <div class="canvas" id="canvas">
+                <svg id="connections"></svg>
+
+                <div class="empty-message" id="emptyMessage">
+                    <span>✧</span>
+                    <h2>Your canvas is ready</h2>
+                    <p>Drag nodes here to build your workflow.</p>
+                </div>
+            </div>
+
+            <div class="bottom-bar">
+                <span id="nodeCount">0 Nodes</span>
+                <span id="connectionCount">0 Connections</span>
+                <span id="autosaveStatus">Not saved</span>
+                <button id="clearBtn">Clear Canvas</button>
+            </div>
+
+            <section class="execution-panel">
+                <div class="execution-heading">
+                    <h3>Execution Console</h3>
+                    <span id="executionStatus">Ready</span>
+                </div>
+                <div id="executionLogs" class="execution-logs">
+                    <p>System ready. Build a workflow to begin.</p>
+                </div>
+            </section>
+
+        </section>
+
+        <aside class="properties">
+            <h2>Properties</h2>
+            <p>Node configuration</p>
+
+            <div id="propertyContent" class="property-content">
+                <div class="property-empty">
+                    <span>◇</span>
+                    <p>Select a node to view its properties.</p>
+                </div>
+            </div>
+        </aside>
+
+    </main>
+</div>
+
+<script src="workflow.js"></script>
+</body>
+</html>
