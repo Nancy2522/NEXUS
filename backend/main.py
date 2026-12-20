@@ -1,10 +1,6 @@
 from datetime import datetime, timezone
 from pathlib import Path
-from threading import RLock
 from typing import Any
-import json
-import os
-import tempfile
 import uuid
 
 from fastapi import FastAPI, HTTPException, Query
@@ -13,8 +9,10 @@ from pydantic import BaseModel, Field, field_validator
 
 try:
     from .engine.executor import execute_workflow, WorkflowExecutionError
+    from .database import connection as database
 except ImportError:
     from engine.executor import execute_workflow, WorkflowExecutionError
+    from database import connection as database
 
 
 # --------------------------------------------------
@@ -24,7 +22,7 @@ except ImportError:
 app = FastAPI(
     title="NEXUS API",
     description="NEXUS Workflow Intelligence Platform",
-    version="4.0.0"
+    version="5.0.0"
 )
 
 app.add_middleware(
@@ -35,21 +33,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
-
-WORKFLOWS_FILE = DATA_DIR / "workflows.json"
-EXECUTIONS_FILE = DATA_DIR / "executions.json"
-
-DATA_DIR.mkdir(parents=True, exist_ok=True)
-
-storage_lock = RLock()
-MAX_EXECUTIONS = 500
-
-
-# --------------------------------------------------
-# UTILITIES
-# --------------------------------------------------
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -59,69 +42,8 @@ def new_id():
     return str(uuid.uuid4())
 
 
-def read_data(path: Path) -> list:
-    with storage_lock:
-        if not path.exists():
-            return []
-
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-
-            if not isinstance(data, list):
-                raise ValueError("Stored JSON must contain a list.")
-
-            return data
-
-        except (json.JSONDecodeError, OSError, ValueError) as error:
-            raise HTTPException(
-                status_code=500,
-                detail=f"Storage read error in {path.name}. "
-                       "Existing data was not modified."
-            ) from error
-
-
-def write_data(path: Path, data: list):
-    with storage_lock:
-        temporary_path = None
-
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-
-            with tempfile.NamedTemporaryFile(
-                mode="w",
-                encoding="utf-8",
-                dir=path.parent,
-                suffix=".tmp",
-                delete=False
-            ) as temporary_file:
-
-                json.dump(
-                    data,
-                    temporary_file,
-                    indent=2,
-                    ensure_ascii=False
-                )
-
-                temporary_file.flush()
-                os.fsync(temporary_file.fileno())
-                temporary_path = Path(temporary_file.name)
-
-            temporary_path.replace(path)
-
-        except (OSError, TypeError, ValueError) as error:
-            if temporary_path and temporary_path.exists():
-                temporary_path.unlink(missing_ok=True)
-
-            raise HTTPException(
-                status_code=500,
-                detail="Unable to safely save application data."
-            ) from error
-
-
-def save_execution(execution: dict):
-    executions = read_data(EXECUTIONS_FILE)
-    executions.insert(0, execution)
-    write_data(EXECUTIONS_FILE, executions[:MAX_EXECUTIONS])
+# Initialize SQLite tables and migrate existing JSON data.
+database.init_database()
 
 
 # --------------------------------------------------
@@ -138,28 +60,22 @@ class WorkflowInput(BaseModel):
     @classmethod
     def validate_name(cls, value):
         value = value.strip()
-
         if not value:
             raise ValueError("Workflow name cannot be empty.")
-
         return value
 
     @field_validator("nodes")
     @classmethod
-    def validate_nodes_format(cls, value):
+    def validate_nodes(cls, value):
         if len(value) > 200:
-            raise ValueError("A workflow cannot contain more than 200 nodes.")
-
+            raise ValueError("Maximum 200 nodes allowed.")
         return value
 
     @field_validator("connections")
     @classmethod
-    def validate_connections_format(cls, value):
+    def validate_connections(cls, value):
         if len(value) > 500:
-            raise ValueError(
-                "A workflow cannot contain more than 500 connections."
-            )
-
+            raise ValueError("Maximum 500 connections allowed.")
         return value
 
 
@@ -170,29 +86,14 @@ class AIRequest(BaseModel):
     @classmethod
     def validate_prompt(cls, value):
         value = value.strip()
-
         if not value:
             raise ValueError("Prompt cannot be empty.")
-
         return value
 
 
 # --------------------------------------------------
-# WORKFLOW HELPERS
+# WORKFLOW VALIDATION
 # --------------------------------------------------
-
-def find_workflow(workflow_id: str):
-    workflows = read_data(WORKFLOWS_FILE)
-
-    for workflow in workflows:
-        if str(workflow.get("id")) == workflow_id:
-            return workflows, workflow
-
-    raise HTTPException(
-        status_code=404,
-        detail="Workflow not found."
-    )
-
 
 def validate_workflow_data(nodes, connections):
     errors = []
@@ -286,7 +187,7 @@ def home():
         "project": "NEXUS",
         "message": "Welcome to NEXUS",
         "status": "Running",
-        "version": "4.0.0"
+        "version": "5.0.0"
     }
 
 
@@ -302,7 +203,7 @@ def health():
 def project_info():
     return {
         "name": "NEXUS",
-        "version": "4.0.0",
+        "version": "5.0.0",
         "features": [
             "Visual Workflow Builder",
             "Workflow Management",
@@ -312,7 +213,8 @@ def project_info():
             "Execution History",
             "Workflow Analytics",
             "JSON Import and Export",
-            "Safe Atomic Storage",
+            "SQLite Database",
+            "Automatic JSON Migration",
             "AI Integration Structure"
         ]
     }
@@ -324,12 +226,12 @@ def project_info():
 
 @app.get("/api/v1/workflows")
 def get_workflows():
-    return read_data(WORKFLOWS_FILE)
+    return database.get_workflows()
 
 
 @app.post("/api/v1/workflows", status_code=201)
 def create_workflow(payload: WorkflowInput):
-    workflows = read_data(WORKFLOWS_FILE)
+    timestamp = now()
 
     workflow = {
         "id": new_id(),
@@ -337,25 +239,43 @@ def create_workflow(payload: WorkflowInput):
         "description": payload.description,
         "nodes": payload.nodes,
         "connections": payload.connections,
-        "createdAt": now(),
-        "updatedAt": now()
+        "createdAt": timestamp,
+        "updatedAt": timestamp
     }
 
-    workflows.append(workflow)
-    write_data(WORKFLOWS_FILE, workflows)
+    try:
+        database.create_workflow(workflow)
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to create workflow."
+        ) from error
 
     return workflow
 
 
 @app.get("/api/v1/workflows/{workflow_id}")
 def get_workflow(workflow_id: str):
-    _, workflow = find_workflow(workflow_id)
+    workflow = database.get_workflow(workflow_id)
+
+    if workflow is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Workflow not found."
+        )
+
     return workflow
 
 
 @app.put("/api/v1/workflows/{workflow_id}")
 def update_workflow(workflow_id: str, payload: WorkflowInput):
-    workflows, workflow = find_workflow(workflow_id)
+    workflow = database.get_workflow(workflow_id)
+
+    if workflow is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Workflow not found."
+        )
 
     workflow.update({
         "name": payload.name,
@@ -365,17 +285,26 @@ def update_workflow(workflow_id: str, payload: WorkflowInput):
         "updatedAt": now()
     })
 
-    write_data(WORKFLOWS_FILE, workflows)
+    try:
+        database.update_workflow(workflow_id, workflow)
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to update workflow."
+        ) from error
 
     return workflow
 
 
 @app.delete("/api/v1/workflows/{workflow_id}")
 def delete_workflow(workflow_id: str):
-    workflows, workflow = find_workflow(workflow_id)
+    deleted = database.delete_workflow(workflow_id)
 
-    workflows.remove(workflow)
-    write_data(WORKFLOWS_FILE, workflows)
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail="Workflow not found."
+        )
 
     return {
         "success": True,
@@ -384,7 +313,7 @@ def delete_workflow(workflow_id: str):
 
 
 # --------------------------------------------------
-# WORKFLOW VALIDATION
+# VALIDATION
 # --------------------------------------------------
 
 @app.post("/api/v1/workflows/validate")
@@ -403,12 +332,18 @@ def validate_workflow(payload: WorkflowInput):
 
 
 # --------------------------------------------------
-# WORKFLOW EXECUTION
+# EXECUTION
 # --------------------------------------------------
 
 @app.post("/api/v1/workflows/{workflow_id}/run")
 def run_workflow(workflow_id: str):
-    _, workflow = find_workflow(workflow_id)
+    workflow = database.get_workflow(workflow_id)
+
+    if workflow is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Workflow not found."
+        )
 
     nodes = workflow.get("nodes", [])
     connections = workflow.get("connections", [])
@@ -419,16 +354,10 @@ def run_workflow(workflow_id: str):
             detail="Cannot run an empty workflow."
         )
 
-    validation_errors = validate_workflow_data(
-        nodes,
-        connections
-    )
+    errors = validate_workflow_data(nodes, connections)
 
-    if validation_errors:
-        raise HTTPException(
-            status_code=400,
-            detail=validation_errors
-        )
+    if errors:
+        raise HTTPException(status_code=400, detail=errors)
 
     started_at = now()
 
@@ -449,7 +378,6 @@ def run_workflow(workflow_id: str):
         }
 
     except Exception:
-        # Do not expose internal exception details to API clients.
         result = {
             "status": "failed",
             "logs": [{
@@ -478,7 +406,13 @@ def run_workflow(workflow_id: str):
         "finishedAt": now()
     }
 
-    save_execution(execution)
+    try:
+        database.save_execution(execution)
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Execution finished but could not be saved."
+        ) from error
 
     return execution
 
@@ -492,23 +426,20 @@ def get_executions(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0)
 ):
-    executions = read_data(EXECUTIONS_FILE)
-
-    return executions[offset:offset + limit]
+    return database.get_executions(limit, offset)
 
 
 @app.get("/api/v1/executions/{execution_id}")
 def get_execution(execution_id: str):
-    executions = read_data(EXECUTIONS_FILE)
+    execution = database.get_execution(execution_id)
 
-    for execution in executions:
-        if execution.get("id") == execution_id:
-            return execution
+    if execution is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Execution not found."
+        )
 
-    raise HTTPException(
-        status_code=404,
-        detail="Execution not found."
-    )
+    return execution
 
 
 # --------------------------------------------------
@@ -517,8 +448,8 @@ def get_execution(execution_id: str):
 
 @app.get("/api/v1/analytics")
 def get_analytics():
-    workflows = read_data(WORKFLOWS_FILE)
-    executions = read_data(EXECUTIONS_FILE)
+    workflows = database.get_workflows()
+    executions = database.get_executions(limit=500, offset=0)
 
     successful = sum(
         1 for item in executions
@@ -537,12 +468,8 @@ def get_analytics():
         "totalExecutions": total,
         "successfulRuns": successful,
         "failedRuns": failed,
-        "successRate": round(
-            successful / total * 100, 2
-        ) if total else 0,
-        "failureRate": round(
-            failed / total * 100, 2
-        ) if total else 0
+        "successRate": round(successful / total * 100, 2) if total else 0,
+        "failureRate": round(failed / total * 100, 2) if total else 0
     }
 
 

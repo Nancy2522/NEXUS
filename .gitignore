@@ -1,6 +1,11 @@
 .venv/
-__pycache__/
+_pycache_/
 *.pyc
 .env
 uploads/
 .pytest_cache/
+
+# SQLite database files
+*.db
+*.db-shm
+*.db-wal
