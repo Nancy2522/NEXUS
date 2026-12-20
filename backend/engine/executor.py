@@ -1,4 +1,4 @@
-from collections import deque
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 
 
@@ -7,44 +7,81 @@ class WorkflowExecutionError(Exception):
 
 
 def execute_workflow(nodes, connections):
-    """Execute a connected workflow using built-in operations."""
+    """Validate and execute a workflow using supported local operations."""
 
-    if not nodes:
-        raise WorkflowExecutionError("Workflow has no nodes.")
+    if not isinstance(nodes, list) or not nodes:
+        raise WorkflowExecutionError("Workflow must contain at least one node.")
 
-    node_map = {str(node["id"]): node for node in nodes}
+    if not isinstance(connections, list):
+        raise WorkflowExecutionError("Connections must be a list.")
 
-    if len(node_map) != len(nodes):
-        raise WorkflowExecutionError("Duplicate node IDs found.")
+    node_map = {}
+
+    for node in nodes:
+        if not isinstance(node, dict) or not node.get("id"):
+            raise WorkflowExecutionError("Every node must have an ID.")
+
+        node_id = str(node["id"])
+
+        if node_id in node_map:
+            raise WorkflowExecutionError(f"Duplicate node ID: {node_id}")
+
+        node_map[node_id] = node
 
     triggers = [
-        node for node in nodes
+        node_id for node_id, node in node_map.items()
         if node.get("type") == "trigger"
     ]
 
     if len(triggers) != 1:
         raise WorkflowExecutionError(
-            "Workflow must contain exactly one Trigger node."
+            "A workflow must contain exactly one trigger."
         )
 
-    graph = {node_id: [] for node_id in node_map}
+    graph = defaultdict(list)
+    indegree = {node_id: 0 for node_id in node_map}
 
     for connection in connections:
+        if not isinstance(connection, dict):
+            raise WorkflowExecutionError("Invalid connection format.")
+
         source = str(connection.get("from", ""))
         target = str(connection.get("to", ""))
 
         if source not in node_map or target not in node_map:
             raise WorkflowExecutionError(
-                "Connection refers to a missing node."
+                "A connection references a missing node."
             )
 
+        if source == target:
+            raise WorkflowExecutionError("A node cannot connect to itself.")
+
         graph[source].append(target)
+        indegree[target] += 1
 
-    start_id = str(triggers[0]["id"])
+    # Topological ordering
+    queue = deque(
+        node_id for node_id, degree in indegree.items()
+        if degree == 0
+    )
+    order = []
 
-    # Find nodes reachable from the trigger.
+    while queue:
+        current = queue.popleft()
+        order.append(current)
+
+        for neighbour in graph[current]:
+            indegree[neighbour] -= 1
+
+            if indegree[neighbour] == 0:
+                queue.append(neighbour)
+
+    if len(order) != len(node_map):
+        raise WorkflowExecutionError("Workflow contains a cycle.")
+
+    # Ensure every node is reachable from the trigger.
     reachable = set()
-    queue = deque([start_id])
+    queue = deque([triggers[0]])
 
     while queue:
         current = queue.popleft()
@@ -55,103 +92,98 @@ def execute_workflow(nodes, connections):
         reachable.add(current)
         queue.extend(graph[current])
 
-    # Topological ordering detects cycles.
-    indegree = {node_id: 0 for node_id in reachable}
-
-    for source in reachable:
-        for target in graph[source]:
-            if target in reachable:
-                indegree[target] += 1
-
-    queue = deque(
-        node_id for node_id in reachable
-        if indegree[node_id] == 0
-    )
-
-    order = []
-
-    while queue:
-        current = queue.popleft()
-        order.append(current)
-
-        for target in graph[current]:
-            if target not in reachable:
-                continue
-
-            indegree[target] -= 1
-
-            if indegree[target] == 0:
-                queue.append(target)
-
-    if len(order) != len(reachable):
+    if len(reachable) != len(node_map):
         raise WorkflowExecutionError(
-            "Workflow contains a connection cycle."
+            "Every node must be connected to the trigger."
         )
 
-    context = {"text": ""}
+    context = {"value": ""}
     logs = []
     results = []
 
     for node_id in order:
         node = node_map[node_id]
         node_type = node.get("type")
-        instruction = str(node.get("instruction", "")).strip()
+        title = node.get("title") or node_type or "Unknown node"
+
+        config = node.get("config", {})
+        if not isinstance(config, dict):
+            config = {}
+
+        instruction = str(
+            config.get("instruction")
+            or node.get("instruction")
+            or node.get("description")
+            or ""
+        )
 
         try:
             if node_type == "trigger":
-                message = "Workflow trigger started."
+                message = "Workflow triggered."
+
+            elif node_type == "action":
+                operation = str(
+                    config.get("operation")
+                    or config.get("action")
+                    or instruction
+                    or "trim"
+                ).strip()
+
+                value = str(context.get("value", ""))
+
+                if operation == "uppercase":
+                    context["value"] = value.upper()
+
+                elif operation == "lowercase":
+                    context["value"] = value.lower()
+
+                elif operation == "trim":
+                    context["value"] = value.strip()
+
+                elif operation.startswith("append:"):
+                    context["value"] = value + operation[7:]
+
+                elif operation.startswith("set:"):
+                    context["value"] = operation[4:]
+
+                else:
+                    raise WorkflowExecutionError(
+                        f"Unsupported action: {operation}"
+                    )
+
+                message = f"Action completed: {operation}"
+
+            elif node_type == "condition":
+                condition = str(
+                    config.get("condition")
+                    or instruction
+                    or "not_empty"
+                ).strip()
+
+                value = str(context.get("value", ""))
+
+                if condition == "not_empty":
+                    passed = bool(value.strip())
+
+                elif condition.startswith("contains:"):
+                    passed = condition[9:] in value
+
+                elif condition.startswith("equals:"):
+                    passed = value == condition[7:]
+
+                else:
+                    raise WorkflowExecutionError(
+                        f"Unsupported condition: {condition}"
+                    )
+
+                context["condition_passed"] = passed
+                message = f"Condition evaluated: {passed}"
 
             elif node_type == "ai":
                 raise WorkflowExecutionError(
-                    "AI processing requires an AI provider configuration."
+                    "AI execution is not configured yet. "
+                    "Connect an AI provider to enable this node."
                 )
-
-            elif node_type == "condition":
-                command, _, expected = instruction.partition(":")
-                command = command.strip().lower()
-                expected = expected.strip()
-
-                value = str(context.get("text", ""))
-
-                if command == "contains":
-                    passed = expected in value
-                elif command == "equals":
-                    passed = value == expected
-                elif command == "not_empty":
-                    passed = bool(value.strip())
-                else:
-                    raise WorkflowExecutionError(
-                        "Condition instruction must use contains:value, "
-                        "equals:value or not_empty."
-                    )
-
-                context["condition"] = passed
-                message = f"Condition evaluated: {passed}"
-
-            elif node_type == "action":
-                command, _, argument = instruction.partition(":")
-                command = command.strip().lower()
-                argument = argument.strip()
-
-                value = str(context.get("text", ""))
-
-                if command == "uppercase":
-                    context["text"] = value.upper()
-                elif command == "lowercase":
-                    context["text"] = value.lower()
-                elif command == "trim":
-                    context["text"] = value.strip()
-                elif command == "append":
-                    context["text"] = value + argument
-                elif command == "set":
-                    context["text"] = argument
-                else:
-                    raise WorkflowExecutionError(
-                        "Action must use uppercase, lowercase, "
-                        "trim, append:text or set:text."
-                    )
-
-                message = "Action executed successfully."
 
             elif node_type == "approval":
                 raise WorkflowExecutionError(
@@ -164,23 +196,23 @@ def execute_workflow(nodes, connections):
                 )
 
             logs.append({
-                "time": datetime.now(timezone.utc).isoformat(),
-                "nodeId": node_id,
-                "nodeName": node.get("title", node_type),
+                "node_id": node_id,
+                "node": title,
                 "status": "completed",
                 "message": message
             })
 
             results.append({
-                "nodeId": node_id,
-                "status": "completed"
+                "node_id": node_id,
+                "type": node_type,
+                "output": context.get("value", ""),
+                "condition_passed": context.get("condition_passed")
             })
 
         except WorkflowExecutionError as error:
             logs.append({
-                "time": datetime.now(timezone.utc).isoformat(),
-                "nodeId": node_id,
-                "nodeName": node.get("title", node_type),
+                "node_id": node_id,
+                "node": title,
                 "status": "failed",
                 "message": str(error)
             })
@@ -189,12 +221,14 @@ def execute_workflow(nodes, connections):
                 "status": "failed",
                 "logs": logs,
                 "results": results,
-                "output": context
+                "output": context.get("value", ""),
+                "error": str(error)
             }
 
     return {
-        "status": "completed",
-        "logs": logs,
-        "results": results,
-        "output": context
-    }
+    "status": "completed",
+    "logs": logs,
+    "results": results,
+    "output": {"text": context.get("value", ""), "condition_passed": context.get("condition_passed")},
+    "completed_at": datetime.now(timezone.utc).isoformat()
+}
