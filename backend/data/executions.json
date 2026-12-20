@@ -1,0 +1,162 @@
+[
+  {
+    "id": "610f80b9-3263-44e8-b1b8-4d48c426c9c3",
+    "workflowId": "a397165e-7f6c-4d3a-84c8-064a0a8a8155",
+    "workflowName": "Untitled Workflow",
+    "status": "completed",
+    "mode": "real",
+    "nodeCount": 2,
+    "connectionCount": 1,
+    "logs": [
+      {
+        "time": "2026-12-20T07:45:49.130454+00:00",
+        "nodeId": "1",
+        "nodeName": "Trigger",
+        "status": "completed",
+        "message": "Workflow trigger started."
+      },
+      {
+        "time": "2026-12-20T07:45:49.130471+00:00",
+        "nodeId": "2",
+        "nodeName": "Action",
+        "status": "completed",
+        "message": "Action executed successfully."
+      }
+    ],
+    "results": [
+      {
+        "nodeId": "1",
+        "status": "completed"
+      },
+      {
+        "nodeId": "2",
+        "status": "completed"
+      }
+    ],
+    "output": {
+      "text": "hello from  NEXUS"
+    },
+    "startedAt": "2026-12-20T07:45:49.130337+00:00",
+    "finishedAt": "2026-12-20T07:45:49.130513+00:00"
+  },
+  {
+    "id": "52a4eab0-84db-4719-88c5-3afa807ae4fd",
+    "workflowId": "a397165e-7f6c-4d3a-84c8-064a0a8a8155",
+    "workflowName": "Untitled Workflow",
+    "status": "completed",
+    "mode": "real",
+    "nodeCount": 2,
+    "connectionCount": 1,
+    "logs": [
+      {
+        "time": "2026-12-20T07:45:47.971193+00:00",
+        "nodeId": "1",
+        "nodeName": "Trigger",
+        "status": "completed",
+        "message": "Workflow trigger started."
+      },
+      {
+        "time": "2026-12-20T07:45:47.971225+00:00",
+        "nodeId": "2",
+        "nodeName": "Action",
+        "status": "completed",
+        "message": "Action executed successfully."
+      }
+    ],
+    "results": [
+      {
+        "nodeId": "1",
+        "status": "completed"
+      },
+      {
+        "nodeId": "2",
+        "status": "completed"
+      }
+    ],
+    "output": {
+      "text": "hello from  NEXUS"
+    },
+    "startedAt": "2026-12-20T07:45:47.971082+00:00",
+    "finishedAt": "2026-12-20T07:45:47.971670+00:00"
+  },
+  {
+    "id": "ed6c12f5-ed6d-4d94-8ff2-b59779798272",
+    "workflowId": "a397165e-7f6c-4d3a-84c8-064a0a8a8155",
+    "workflowName": "Untitled Workflow",
+    "status": "completed",
+    "mode": "real",
+    "nodeCount": 2,
+    "connectionCount": 1,
+    "logs": [
+      {
+        "time": "2026-12-20T05:48:27.221094+00:00",
+        "nodeId": "1",
+        "nodeName": "Trigger",
+        "status": "completed",
+        "message": "Workflow trigger started."
+      },
+      {
+        "time": "2026-12-20T05:48:27.221122+00:00",
+        "nodeId": "2",
+        "nodeName": "Action",
+        "status": "completed",
+        "message": "Action executed successfully."
+      }
+    ],
+    "results": [
+      {
+        "nodeId": "1",
+        "status": "completed"
+      },
+      {
+        "nodeId": "2",
+        "status": "completed"
+      }
+    ],
+    "output": {
+      "text": "hello from  NEXUS"
+    },
+    "startedAt": "2026-12-20T05:48:27.220915+00:00",
+    "finishedAt": "2026-12-20T05:48:27.221247+00:00"
+  },
+  {
+    "id": "41e0d9e2-2a0e-4c75-b386-2723ba0e3983",
+    "workflowId": "7e859f01-51a7-40ee-93f8-aa9a55fca3ed",
+    "workflowName": "My First NEXUS Workflow",
+    "status": "completed",
+    "mode": "real",
+    "nodeCount": 2,
+    "connectionCount": 1,
+    "logs": [
+      {
+        "time": "2026-12-19T13:15:08.561838+00:00",
+        "nodeId": "trigger-1",
+        "nodeName": "Start",
+        "status": "completed",
+        "message": "Workflow trigger started."
+      },
+      {
+        "time": "2026-12-19T13:15:08.561952+00:00",
+        "nodeId": "action-1",
+        "nodeName": "Set Message",
+        "status": "completed",
+        "message": "Action executed successfully."
+      }
+    ],
+    "results": [
+      {
+        "nodeId": "trigger-1",
+        "status": "completed"
+      },
+      {
+        "nodeId": "action-1",
+        "status": "completed"
+      }
+    ],
+    "output": {
+      "text": "Hello from NEXUS!"
+    },
+    "startedAt": "2026-12-19T13:15:08.561203+00:00",
+    "finishedAt": "2026-12-19T13:15:08.562753+00:00"
+  }
+]

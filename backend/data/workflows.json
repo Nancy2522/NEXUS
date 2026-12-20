@@ -1,0 +1,68 @@
+[
+  {
+    "id": "7e859f01-51a7-40ee-93f8-aa9a55fca3ed",
+    "name": "My First NEXUS Workflow",
+    "description": "Testing workflow execution",
+    "nodes": [
+      {
+        "id": "trigger-1",
+        "type": "trigger",
+        "title": "Start",
+        "description": "Start workflow",
+        "instruction": "",
+        "x": 100,
+        "y": 100
+      },
+      {
+        "id": "action-1",
+        "type": "action",
+        "title": "Set Message",
+        "description": "Set workflow text",
+        "instruction": "set:Hello from NEXUS!",
+        "x": 350,
+        "y": 100
+      }
+    ],
+    "connections": [
+      {
+        "from": "trigger-1",
+        "to": "action-1"
+      }
+    ],
+    "createdAt": "2026-12-19T13:07:58.891576+00:00",
+    "updatedAt": "2026-12-19T13:07:58.891637+00:00"
+  },
+  {
+    "id": "a397165e-7f6c-4d3a-84c8-064a0a8a8155",
+    "name": "Untitled Workflow",
+    "description": "",
+    "nodes": [
+      {
+        "id": 1,
+        "type": "trigger",
+        "x": 0,
+        "y": 0,
+        "title": "Trigger",
+        "description": "Starts the workflow",
+        "instruction": ""
+      },
+      {
+        "id": 2,
+        "type": "action",
+        "x": 251,
+        "y": 115,
+        "title": "Action",
+        "description": "Performs an action",
+        "instruction": "set: hello from  NEXUS"
+      }
+    ],
+    "connections": [
+      {
+        "from": 1,
+        "to": 2
+      }
+    ],
+    "createdAt": "2026-12-20T05:44:21.205878+00:00",
+    "updatedAt": "2026-12-20T07:45:46.012286+00:00"
+  }
+]

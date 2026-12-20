@@ -952,23 +952,36 @@ async function runWorkflow() {
         const result = await response.json();
 
         if (!response.ok) {
-            throw new Error(result.detail || "Execution failed");
+            throw new Error(
+                result.detail || "Execution failed"
+            );
         }
 
         (result.logs || []).forEach(log => {
             addLog(
                 typeof log === "string"
                     ? log
-                    : JSON.stringify(log)
+                    : `${log.nodeName || "Node"}: ${log.message || log.status}`,
+                log.status === "failed" ? "error" : "info"
             );
         });
 
-        addLog(
-            "Simulation completed. No real AI processing was performed."
-        );
+        if (result.output) {
+            addLog(
+                "Final Output: " +
+                JSON.stringify(result.output)
+            );
+        }
 
-        $("executionStatus").textContent = "Simulation complete";
-        showStatus("● Simulation complete");
+        if (result.status === "completed") {
+            $("executionStatus").textContent = "Completed";
+            showStatus("● Execution completed");
+            addLog("Workflow executed successfully.");
+        } else {
+            $("executionStatus").textContent = "Execution failed";
+            showStatus("● Execution failed");
+            addLog("Workflow execution was not completed.", "error");
+        }
 
     } catch (error) {
         addLog(error.message, "error");

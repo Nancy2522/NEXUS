@@ -7,10 +7,16 @@ from typing import Any
 import json
 import uuid
 
+try:
+    from .engine.executor import execute_workflow
+except ImportError:
+    from engine.executor import execute_workflow
+
+
 app = FastAPI(
     title="NEXUS API",
     description="AI Powered Workflow Intelligence Platform",
-    version="2.0.0"
+    version="3.0.0"
 )
 
 app.add_middleware(
@@ -28,9 +34,14 @@ EXECUTIONS_FILE = DATA_DIR / "executions.json"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
 def read_data(path: Path) -> list:
     if not path.exists():
         return []
+
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, list) else []
@@ -43,6 +54,14 @@ def write_data(path: Path, data: list):
         json.dumps(data, indent=2, ensure_ascii=False),
         encoding="utf-8"
     )
+
+
+def save_execution(execution: dict):
+    executions = read_data(EXECUTIONS_FILE)
+    executions.insert(0, execution)
+
+    # Keep the latest 500 execution records.
+    write_data(EXECUTIONS_FILE, executions[:500])
 
 
 class WorkflowInput(BaseModel):
@@ -58,10 +77,15 @@ class AIRequest(BaseModel):
 
 def find_workflow(workflow_id: str):
     workflows = read_data(WORKFLOWS_FILE)
+
     for workflow in workflows:
         if workflow.get("id") == workflow_id:
             return workflows, workflow
-    raise HTTPException(status_code=404, detail="Workflow not found")
+
+    raise HTTPException(
+        status_code=404,
+        detail="Workflow not found"
+    )
 
 
 @app.get("/")
@@ -70,7 +94,7 @@ def home():
         "project": "NEXUS",
         "message": "Welcome to NEXUS",
         "status": "Running",
-        "version": "2.0.0"
+        "version": "3.0.0"
     }
 
 
@@ -78,7 +102,7 @@ def home():
 def health():
     return {
         "status": "healthy",
-        "timestamp": datetime.now(timezone.utc).isoformat()
+        "timestamp": now()
     }
 
 
@@ -86,13 +110,15 @@ def health():
 def project_info():
     return {
         "name": "NEXUS",
-        "version": "2.0.0",
+        "version": "3.0.0",
         "features": [
             "Visual Workflow Builder",
             "Workflow Management",
             "Workflow Validation",
+            "Node Execution Engine",
             "Execution Monitoring",
             "Execution History",
+            "Workflow Analytics",
             "JSON Import and Export",
             "AI Integration Structure"
         ]
@@ -109,7 +135,6 @@ def get_workflows():
 @app.post("/api/v1/workflows", status_code=201)
 def create_workflow(payload: WorkflowInput):
     workflows = read_data(WORKFLOWS_FILE)
-    now = datetime.now(timezone.utc).isoformat()
 
     workflow = {
         "id": str(uuid.uuid4()),
@@ -117,12 +142,13 @@ def create_workflow(payload: WorkflowInput):
         "description": payload.description,
         "nodes": payload.nodes,
         "connections": payload.connections,
-        "createdAt": now,
-        "updatedAt": now
+        "createdAt": now(),
+        "updatedAt": now()
     }
 
     workflows.append(workflow)
     write_data(WORKFLOWS_FILE, workflows)
+
     return workflow
 
 
@@ -133,7 +159,10 @@ def get_workflow(workflow_id: str):
 
 
 @app.put("/api/v1/workflows/{workflow_id}")
-def update_workflow(workflow_id: str, payload: WorkflowInput):
+def update_workflow(
+    workflow_id: str,
+    payload: WorkflowInput
+):
     workflows, workflow = find_workflow(workflow_id)
 
     workflow.update({
@@ -141,26 +170,33 @@ def update_workflow(workflow_id: str, payload: WorkflowInput):
         "description": payload.description,
         "nodes": payload.nodes,
         "connections": payload.connections,
-        "updatedAt": datetime.now(timezone.utc).isoformat()
+        "updatedAt": now()
     })
 
     write_data(WORKFLOWS_FILE, workflows)
+
     return workflow
 
 
 @app.delete("/api/v1/workflows/{workflow_id}")
 def delete_workflow(workflow_id: str):
     workflows, workflow = find_workflow(workflow_id)
+
     workflows.remove(workflow)
     write_data(WORKFLOWS_FILE, workflows)
-    return {"success": True, "deletedId": workflow_id}
+
+    return {
+        "success": True,
+        "deletedId": workflow_id
+    }
 
 
-# VALIDATION
+# WORKFLOW VALIDATION
 
 @app.post("/api/v1/workflows/validate")
 def validate_workflow(payload: WorkflowInput):
     errors = []
+
     nodes = payload.nodes
     connections = payload.connections
 
@@ -177,14 +213,22 @@ def validate_workflow(payload: WorkflowInput):
         errors.append("Every node must have a unique ID.")
 
     for connection in connections:
-        source = str(connection.get("from", connection.get("source", "")))
-        target = str(connection.get("to", connection.get("target", "")))
+        source = str(
+            connection.get("from", connection.get("source", ""))
+        )
+        target = str(
+            connection.get("to", connection.get("target", ""))
+        )
 
         if source not in node_ids or target not in node_ids:
-            errors.append("A connection refers to a missing node.")
+            errors.append(
+                "A connection refers to a missing node."
+            )
 
         if source == target:
-            errors.append("A node cannot connect to itself.")
+            errors.append(
+                "A node cannot connect to itself."
+            )
 
     return {
         "valid": len(errors) == 0,
@@ -194,8 +238,7 @@ def validate_workflow(payload: WorkflowInput):
     }
 
 
-# EXECUTION MONITORING
-# Current execution is a simulation, not real third-party AI processing.
+# REAL WORKFLOW EXECUTION
 
 @app.post("/api/v1/workflows/{workflow_id}/run")
 def run_workflow(workflow_id: str):
@@ -210,35 +253,70 @@ def run_workflow(workflow_id: str):
             detail="Cannot run an empty workflow."
         )
 
+    started_at = now()
+
+    try:
+        result = execute_workflow(
+            nodes,
+            connections
+        )
+
+    except Exception as error:
+        result = {
+            "status": "failed",
+            "logs": [
+                {
+                    "time": now(),
+                    "status": "failed",
+                    "message": str(error)
+                }
+            ],
+            "results": [],
+            "output": {}
+        }
+
     execution = {
         "id": str(uuid.uuid4()),
         "workflowId": workflow_id,
         "workflowName": workflow["name"],
-        "status": "completed",
-        "mode": "simulation",
+        "status": result["status"],
+        "mode": "real",
         "nodeCount": len(nodes),
         "connectionCount": len(connections),
-        "logs": [
-            {
-                "time": datetime.now(timezone.utc).isoformat(),
-                "message": f"Simulation completed for {len(nodes)} nodes."
-            }
-        ],
-        "startedAt": datetime.now(timezone.utc).isoformat(),
-        "finishedAt": datetime.now(timezone.utc).isoformat()
+        "logs": result.get("logs", []),
+        "results": result.get("results", []),
+        "output": result.get("output", {}),
+        "startedAt": started_at,
+        "finishedAt": now()
     }
 
-    executions = read_data(EXECUTIONS_FILE)
-    executions.insert(0, execution)
-    write_data(EXECUTIONS_FILE, executions)
+    save_execution(execution)
 
     return execution
 
+
+# EXECUTION HISTORY
 
 @app.get("/api/v1/executions")
 def get_executions():
     return read_data(EXECUTIONS_FILE)
 
+
+@app.get("/api/v1/executions/{execution_id}")
+def get_execution(execution_id: str):
+    executions = read_data(EXECUTIONS_FILE)
+
+    for execution in executions:
+        if execution.get("id") == execution_id:
+            return execution
+
+    raise HTTPException(
+        status_code=404,
+        detail="Execution not found"
+    )
+
+
+# ANALYTICS
 
 @app.get("/api/v1/analytics")
 def get_analytics():
@@ -249,6 +327,7 @@ def get_analytics():
         1 for item in executions
         if item.get("status") == "completed"
     )
+
     failed = sum(
         1 for item in executions
         if item.get("status") == "failed"
@@ -270,6 +349,7 @@ def generate_with_ai(payload: AIRequest):
         status_code=503,
         detail=(
             "AI provider is not configured yet. "
-            "Configure an API provider and environment key to enable AI generation."
+            "Configure an API provider and environment key "
+            "to enable AI generation."
         )
     )
