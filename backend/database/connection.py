@@ -16,10 +16,7 @@ MAX_EXECUTIONS = 500
 def get_connection():
     DATABASE_DIR.mkdir(parents=True, exist_ok=True)
 
-    connection = sqlite3.connect(
-        DATABASE_PATH,
-        timeout=30
-    )
+    connection = sqlite3.connect(DATABASE_PATH, timeout=30)
     connection.row_factory = sqlite3.Row
 
     try:
@@ -76,6 +73,14 @@ def init_database():
                 finished_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS users (
+                id TEXT PRIMARY KEY,
+                email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1
+            );
+
             CREATE TABLE IF NOT EXISTS schema_migrations (
                 name TEXT PRIMARY KEY,
                 applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -86,6 +91,9 @@ def init_database():
 
             CREATE INDEX IF NOT EXISTS idx_executions_status
             ON executions(status);
+
+            CREATE INDEX IF NOT EXISTS idx_users_email
+            ON users(email);
         """)
 
         # Import old JSON data only once.
@@ -141,7 +149,6 @@ def init_database():
                     ))
 
             else:
-                # Reverse insertion preserves newest-first API order.
                 for item in reversed(records):
                     db.execute("""
                         INSERT OR IGNORE INTO executions
@@ -206,6 +213,37 @@ def execution_from_row(row):
         "startedAt": row["started_at"],
         "finishedAt": row["finished_at"],
     }
+
+
+# ---------------- USERS ----------------
+
+def create_user(user_id, email, password_hash, created_at):
+    with get_connection() as db:
+        db.execute("""
+            INSERT INTO users
+            (id, email, password_hash, created_at, is_active)
+            VALUES (?, ?, ?, ?, 1)
+        """, (user_id, email.strip().lower(), password_hash, created_at))
+
+
+def get_user_by_email(email):
+    with get_connection() as db:
+        row = db.execute(
+            "SELECT * FROM users WHERE email = ?",
+            (email.strip().lower(),)
+        ).fetchone()
+
+    return dict(row) if row else None
+
+
+def get_user_by_id(user_id):
+    with get_connection() as db:
+        row = db.execute(
+            "SELECT * FROM users WHERE id = ?",
+            (user_id,)
+        ).fetchone()
+
+    return dict(row) if row else None
 
 
 # ---------------- WORKFLOWS ----------------

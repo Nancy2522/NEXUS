@@ -1,6 +1,8 @@
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 
+from ..ai.provider import get_ai_provider
+
 
 class WorkflowExecutionError(Exception):
     pass
@@ -10,26 +12,35 @@ def execute_workflow(nodes, connections):
     """Validate and execute a workflow using supported local operations."""
 
     if not isinstance(nodes, list) or not nodes:
-        raise WorkflowExecutionError("Workflow must contain at least one node.")
+        raise WorkflowExecutionError(
+            "Workflow must contain at least one node."
+        )
 
     if not isinstance(connections, list):
-        raise WorkflowExecutionError("Connections must be a list.")
+        raise WorkflowExecutionError(
+            "Connections must be a list."
+        )
 
     node_map = {}
 
     for node in nodes:
         if not isinstance(node, dict) or not node.get("id"):
-            raise WorkflowExecutionError("Every node must have an ID.")
+            raise WorkflowExecutionError(
+                "Every node must have an ID."
+            )
 
         node_id = str(node["id"])
 
         if node_id in node_map:
-            raise WorkflowExecutionError(f"Duplicate node ID: {node_id}")
+            raise WorkflowExecutionError(
+                f"Duplicate node ID: {node_id}"
+            )
 
         node_map[node_id] = node
 
     triggers = [
-        node_id for node_id, node in node_map.items()
+        node_id
+        for node_id, node in node_map.items()
         if node.get("type") == "trigger"
     ]
 
@@ -43,7 +54,9 @@ def execute_workflow(nodes, connections):
 
     for connection in connections:
         if not isinstance(connection, dict):
-            raise WorkflowExecutionError("Invalid connection format.")
+            raise WorkflowExecutionError(
+                "Invalid connection format."
+            )
 
         source = str(connection.get("from", ""))
         target = str(connection.get("to", ""))
@@ -54,16 +67,20 @@ def execute_workflow(nodes, connections):
             )
 
         if source == target:
-            raise WorkflowExecutionError("A node cannot connect to itself.")
+            raise WorkflowExecutionError(
+                "A node cannot connect to itself."
+            )
 
         graph[source].append(target)
         indegree[target] += 1
 
     # Topological ordering
     queue = deque(
-        node_id for node_id, degree in indegree.items()
+        node_id
+        for node_id, degree in indegree.items()
         if degree == 0
     )
+
     order = []
 
     while queue:
@@ -77,7 +94,9 @@ def execute_workflow(nodes, connections):
                 queue.append(neighbour)
 
     if len(order) != len(node_map):
-        raise WorkflowExecutionError("Workflow contains a cycle.")
+        raise WorkflowExecutionError(
+            "Workflow contains a cycle."
+        )
 
     # Ensure every node is reachable from the trigger.
     reachable = set()
@@ -107,6 +126,7 @@ def execute_workflow(nodes, connections):
         title = node.get("title") or node_type or "Unknown node"
 
         config = node.get("config", {})
+
         if not isinstance(config, dict):
             config = {}
 
@@ -180,9 +200,39 @@ def execute_workflow(nodes, connections):
                 message = f"Condition evaluated: {passed}"
 
             elif node_type == "ai":
-                raise WorkflowExecutionError(
-                    "AI execution is not configured yet. "
-                    "Connect an AI provider to enable this node."
+                # Prefer an explicit prompt; otherwise use
+                # the output from the previous node.
+                prompt = str(
+                    config.get("prompt")
+                    or node.get("prompt")
+                    or context.get("value", "")
+                ).strip()
+
+                if not prompt:
+                    raise WorkflowExecutionError(
+                        "AI prompt is empty. Set a prompt "
+                        "or provide input from a previous node."
+                    )
+
+                provider = get_ai_provider()
+
+                try:
+                    response = provider.generate(
+                        prompt=prompt,
+                        instruction=instruction
+                    )
+                except ValueError as error:
+                    raise WorkflowExecutionError(
+                        str(error)
+                    ) from error
+
+                context["value"] = response.output
+                context["ai_provider"] = response.provider
+                context["ai_model"] = response.model
+
+                message = (
+                    f"AI completed using {response.provider} "
+                    f"({response.model})."
                 )
 
             elif node_type == "approval":
@@ -206,7 +256,9 @@ def execute_workflow(nodes, connections):
                 "node_id": node_id,
                 "type": node_type,
                 "output": context.get("value", ""),
-                "condition_passed": context.get("condition_passed")
+                "condition_passed": context.get(
+                    "condition_passed"
+                )
             })
 
         except WorkflowExecutionError as error:
@@ -226,9 +278,16 @@ def execute_workflow(nodes, connections):
             }
 
     return {
-    "status": "completed",
-    "logs": logs,
-    "results": results,
-    "output": {"text": context.get("value", ""), "condition_passed": context.get("condition_passed")},
-    "completed_at": datetime.now(timezone.utc).isoformat()
-}
+        "status": "completed",
+        "logs": logs,
+        "results": results,
+        "output": {
+            "text": context.get("value", ""),
+            "condition_passed": context.get(
+                "condition_passed"
+            )
+        },
+        "completed_at": datetime.now(
+            timezone.utc
+        ).isoformat()
+    }

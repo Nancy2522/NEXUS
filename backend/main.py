@@ -1,18 +1,30 @@
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 import uuid
+import sqlite3
+import re
 
-from fastapi import FastAPI, HTTPException, Query
+import jwt
+
+from fastapi import (
+    FastAPI,
+    HTTPException,
+    Query,
+    Depends,
+    status,
+)
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field, field_validator
 
 try:
     from .engine.executor import execute_workflow, WorkflowExecutionError
     from .database import connection as database
+    from . import auth
 except ImportError:
     from engine.executor import execute_workflow, WorkflowExecutionError
     from database import connection as database
+    import auth
 
 
 # --------------------------------------------------
@@ -22,7 +34,7 @@ except ImportError:
 app = FastAPI(
     title="NEXUS API",
     description="NEXUS Workflow Intelligence Platform",
-    version="5.0.0"
+    version="6.0.0"
 )
 
 app.add_middleware(
@@ -42,12 +54,45 @@ def new_id():
     return str(uuid.uuid4())
 
 
-# Initialize SQLite tables and migrate existing JSON data.
 database.init_database()
+
+security = HTTPBearer(auto_error=False)
 
 
 # --------------------------------------------------
-# SCHEMAS
+# AUTHENTICATION SCHEMAS
+# --------------------------------------------------
+
+class SignupInput(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value):
+        value = value.strip().lower()
+
+        if not re.fullmatch(
+            r"[^@\s]+@[^@\s]+\.[^@\s]+",
+            value
+        ):
+            raise ValueError("Enter a valid email address.")
+
+        return value
+
+
+class LoginInput(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value):
+        return value.strip().lower()
+
+
+# --------------------------------------------------
+# WORKFLOW SCHEMAS
 # --------------------------------------------------
 
 class WorkflowInput(BaseModel):
@@ -89,6 +134,124 @@ class AIRequest(BaseModel):
         if not value:
             raise ValueError("Prompt cannot be empty.")
         return value
+
+
+# --------------------------------------------------
+# AUTHENTICATION HELPERS
+# --------------------------------------------------
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user_id = auth.verify_access_token(credentials.credentials)
+
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired access token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user = database.get_user_by_id(user_id)
+
+    if user is None or not user["is_active"]:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account is unavailable.",
+        )
+
+    return user
+
+
+def public_user(user):
+    return {
+        "id": user["id"],
+        "email": user["email"],
+        "createdAt": user["created_at"],
+    }
+
+
+# --------------------------------------------------
+# AUTHENTICATION ROUTES
+# --------------------------------------------------
+
+@app.post("/api/v1/auth/signup", status_code=201)
+def signup(payload: SignupInput):
+    existing_user = database.get_user_by_email(payload.email)
+
+    if existing_user:
+        raise HTTPException(
+            status_code=409,
+            detail="An account with this email already exists."
+        )
+
+    user_id = new_id()
+    password_digest = auth.hash_password(payload.password)
+
+    try:
+        database.create_user(
+            user_id,
+            payload.email,
+            password_digest,
+            now()
+        )
+    except sqlite3.IntegrityError as error:
+        raise HTTPException(
+            status_code=409,
+            detail="An account with this email already exists."
+        ) from error
+
+    user = database.get_user_by_id(user_id)
+
+    return {
+        "message": "Account created successfully.",
+        "user": public_user(user)
+    }
+
+
+@app.post("/api/v1/auth/login")
+def login(payload: LoginInput):
+    user = database.get_user_by_email(payload.email)
+
+    if (
+        user is None
+        or not user["is_active"]
+        or not auth.verify_password(
+            payload.password,
+            user["password_hash"]
+        )
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password."
+        )
+
+    access_token = auth.create_access_token(user["id"])
+
+    return {
+        "message": "Login successful.",
+        "access_token": access_token,
+        "token_type": "bearer",
+        "expires_in": auth.TOKEN_EXPIRE_MINUTES * 60,
+        "user": public_user(user)
+    }
+
+
+@app.get("/api/v1/auth/me")
+def get_my_profile(
+    current_user: dict = Depends(get_current_user)
+):
+    return {
+        "authenticated": True,
+        "user": public_user(current_user)
+    }
 
 
 # --------------------------------------------------
@@ -187,7 +350,7 @@ def home():
         "project": "NEXUS",
         "message": "Welcome to NEXUS",
         "status": "Running",
-        "version": "5.0.0"
+        "version": "6.0.0"
     }
 
 
@@ -203,7 +366,7 @@ def health():
 def project_info():
     return {
         "name": "NEXUS",
-        "version": "5.0.0",
+        "version": "6.0.0",
         "features": [
             "Visual Workflow Builder",
             "Workflow Management",
@@ -215,6 +378,10 @@ def project_info():
             "JSON Import and Export",
             "SQLite Database",
             "Automatic JSON Migration",
+            "User Signup and Login",
+            "Argon2 Password Hashing",
+            "JWT Authentication",
+            "Protected User Profile",
             "AI Integration Structure"
         ]
     }
