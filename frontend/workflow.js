@@ -600,14 +600,16 @@ async function syncToBackend(workflow) {
                 list[index].backendId = result.id || workflow.backendId;
                 storeWorkflows(list);
             }
+            return true;
         } catch (error) {
             console.warn("NEXUS backend sync:", error.message);
+            return false
         } finally {
             backendSyncPromise = null;
         }
     })();
 
-    await backendSyncPromise;
+    return await backendSyncPromise;
 }
 
 function scheduleBackendSync(workflow) {
@@ -673,6 +675,12 @@ async function saveWorkflow() {
     refreshWorkflowManager();
 
     await syncToBackend(workflow);
+
+    const synced = getWorkflows().find(
+        w => w.id === workflow.id
+    );
+
+    return synced?.backendId ? synced : null;
 
     showStatus("● Saved");
 }
@@ -920,9 +928,14 @@ async function runWorkflow() {
         return;
     }
 
-    if (!activeWorkflowId) {
-        await saveWorkflow();
+    const saved = await saveWorkflow();
+
+    if (!saved) {
+        addLog("Workflow could not be saved to backend.", "error");
+        $("executionStatus").textContent = "Save failed";
+        return;
     }
+    
 
     const workflow = getWorkflows().find(
         w => w.id === activeWorkflowId
