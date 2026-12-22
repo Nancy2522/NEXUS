@@ -1,124 +1,158 @@
-NEXUS — Workflow Intelligence
+# NEXUS — Workflow Intelligence
 
-An advanced workflow automation platform designed to create, manage, execute, and monitor workflows through a visual interface.
+A visual workflow automation platform built with Python, FastAPI and a drag-and-drop workflow editor.
 
-Overview
+## Overview
 
-NEXUS is a Python-based workflow automation project that combines a visual workflow builder with a FastAPI backend. Users can create workflows using different node types, connect them, save them, and monitor their execution.
+NEXUS allows users to design, save, manage and execute workflows through a visual interface. It connects a browser-based workflow builder with a Python execution engine and REST API.
 
-Key Features
+## Key Features
 
-- Visual Workflow Builder — Create workflows using drag-and-drop nodes.
-- Workflow Management — Create, edit, save, duplicate, and delete workflows.
-- Workflow Execution Engine — Execute connected workflows.
-- Execution Monitoring — View execution status, logs, and results.
-- Analytics Dashboard API — Track workflows and execution statistics.
-- Dark & Light Mode — Switch between interface themes.
-- Local Data Storage — Store workflow and execution records in JSON files.
+- Visual drag-and-drop workflow builder
+- Node connections and property editing
+- Workflow creation, editing, duplication and deletion
+- Workflow autosave and backend synchronization
+- Workflow execution engine
+- Execution history and monitoring
+- Analytics API
+- Dark and light themes
+- JSON-based local storage
+- Automated backend tests
 
-Node Types
+## Node Types
 
-Node| Purpose
-Trigger| Starts a workflow
-AI Assistant| Designed for AI-powered processing
-Condition| Evaluates conditions
-Action| Performs text operations
-Approval| Designed for human review
+| Node | Purpose |
+|------|---------|
+| Trigger | Starts a workflow |
+| AI Assistant | Supports AI-oriented processing |
+| Condition | Evaluates conditions |
+| Action | Performs supported operations |
+| Approval | Represents human review |
 
-Technology Stack
+## Technology Stack
 
-Frontend
-
-- HTML
-- CSS
+**Frontend**
+- HTML5
+- CSS3
 - JavaScript
+- Browser LocalStorage
 
-Backend
-
+**Backend**
 - Python
 - FastAPI
 - Uvicorn
 - Pydantic
 
-Storage
+**Testing and Storage**
+- Pytest
+- JSON files
 
-- JSON
-- Browser LocalStorage
+## Project Structure
 
-Project Structure
-
+```text
 NEXUS/
-│
 ├── backend/
 │   ├── engine/
 │   │   └── executor.py
 │   ├── data/
 │   └── main.py
-│
 ├── frontend/
 │   ├── workflow.html
 │   ├── workflow.css
 │   └── workflow.js
-│
 ├── database/
 ├── documentation/
 ├── tests/
-├── .venv/
+├── requirements.txt
 └── README.md
+```
 
-Getting Started
+## Getting Started
 
-1. Clone the repository
+### 1. Clone the repository
 
-git clone YOUR_GITHUB_REPOSITORY_URL
+```powershell
+git clone https://github.com/Nancy2522/NEXUS.git
 cd NEXUS
+git switch production-readiness
+```
 
-2. Install dependencies
+### 2. Create a virtual environment
 
-pip install fastapi uvicorn
+```powershell
+python -m venv .venv
+```
 
-3. Start the backend
+### 3. Install dependencies
 
-python -m uvicorn backend.main:app --reload
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-4. Open API documentation
+### 4. Start the backend
 
-Visit:
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload
+```
 
-"http://127.0.0.1:8000/docs"
+### 5. Open the frontend
 
-API Endpoints
+Open `frontend/workflow.html` using the VS Code Live Server extension.
 
-Method| Endpoint| Purpose
-GET| "/health"| Backend health check
-GET| "/api/v1/info"| Project information
-GET| "/api/v1/workflows"| List workflows
-POST| "/api/v1/workflows"| Create workflow
-PUT| "/api/v1/workflows/{id}"| Update workflow
-DELETE| "/api/v1/workflows/{id}"| Delete workflow
-POST| "/api/v1/workflows/{id}/run"| Execute workflow
-GET| "/api/v1/executions"| Execution history
-GET| "/api/v1/analytics"| Analytics statistics
+The backend should be running at:
 
-Current Implementation & Limitations
+http://127.0.0.1:8000
 
-- Trigger and supported Action operations can execute locally.
-- AI processing requires an AI provider configuration.
-- Human approval functionality requires an approval interface.
-- Condition evaluation is implemented, but conditional branching is not yet supported.
-- External service integrations are not currently configured.
+### 6. Open API documentation
 
-Future Improvements
+http://127.0.0.1:8000/docs
 
-- AI provider integration.
-- Conditional workflow branching.
-- Human approval interface.
-- More workflow node types.
-- Advanced analytics and reporting.
-- External application integrations.
+## API Endpoints
 
-Project Goal
+| Method | Endpoint | Purpose |
+|--------|----------|---------|
+| GET | /health | Backend health check |
+| GET | /api/v1/info | Project information |
+| GET | /api/v1/workflows | List workflows |
+| POST | /api/v1/workflows | Create workflow |
+| PUT | /api/v1/workflows/{id} | Update workflow |
+| DELETE | /api/v1/workflows/{id} | Delete workflow |
+| POST | /api/v1/workflows/{id}/run | Execute workflow |
+| GET | /api/v1/executions | Execution history |
+| GET | /api/v1/analytics | Analytics statistics |
 
-NEXUS aims to simplify workflow automation through a visual, user-friendly interface and a structured backend execution engine.
+## Automated Testing
+
+Run the test suite:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests -v
+```
+
+Latest verified result: 12 tests passed.
+
+## Current Implementation and Limitations
+
+- Trigger and supported Action operations execute locally.
+- AI provider integration is not yet configured.
+- Human approval requires a dedicated review interface.
+- Conditional evaluation is implemented, but conditional branching is not yet supported.
+- External application integrations are not currently configured.
+- JSON storage is intended for local development and demonstration.
+
+## Future Improvements
+
+- Real AI provider integration
+- Conditional workflow branching
+- Human approval interface
+- Database-backed persistence
+- Advanced analytics and reporting
+- External application integrations
+- Authentication and role-based access
+- Containerized deployment
+
+## Project Goal
+
+NEXUS aims to simplify workflow automation through a visual editor and a structured backend execution engine.
 
 Built with Python, FastAPI, HTML, CSS and JavaScript.
